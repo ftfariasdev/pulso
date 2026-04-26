@@ -1,4 +1,7 @@
+import unicodedata
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -6,6 +9,14 @@ from app.models import Log, ResultadoLog, Voluntario
 from app.schemas import VoluntarioCreate, VoluntarioOut
 
 router = APIRouter(prefix="/voluntarios", tags=["voluntarios"])
+
+
+def _normalize(s: str) -> str:
+    """Remove acentos e lowercase. 'Cubatão' -> 'cubatao'."""
+    if not s:
+        return ""
+    nfkd = unicodedata.normalize("NFKD", s)
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).lower().strip()
 
 
 def _to_out(v: Voluntario) -> dict:
@@ -19,26 +30,35 @@ def _to_out(v: Voluntario) -> dict:
     response_model=list[VoluntarioOut],
     operation_id="list_voluntarios",
     summary="Lista voluntarios",
-    description="Retorna lista de voluntarios com filtros opcionais por skill, cidade, disponibilidade, status e tem_carro.",
+    description="Retorna lista de voluntarios com filtros opcionais por skill, cidade, disponibilidade, status e tem_carro. Filtros de cidade e skill sao tolerantes a acentos e case.",
 )
 def list_voluntarios(
-    skill: str | None = Query(None, description="Filtrar por skill (contém)"),
-    cidade: str | None = Query(None, description="Filtrar por cidade"),
+    skill: str | None = Query(None, description="Filtrar por skill (contém, sem acento, case-insensitive)"),
+    cidade: str | None = Query(None, description="Filtrar por cidade (sem acento, case-insensitive)"),
     disponibilidade: str | None = Query(None, description="Filtrar por disponibilidade"),
     status: str = Query("ativo", description="Filtrar por status (default: ativo)"),
     tem_carro: bool | None = Query(None, description="Filtrar por tem_carro"),
     db: Session = Depends(get_db),
 ):
     q = db.query(Voluntario).filter(Voluntario.status == status)
-    if skill:
-        q = q.filter(Voluntario.skills.contains(skill))
-    if cidade:
-        q = q.filter(Voluntario.cidade == cidade)
+
     if disponibilidade:
         q = q.filter(Voluntario.disponibilidade == disponibilidade)
     if tem_carro is not None:
         q = q.filter(Voluntario.tem_carro == tem_carro)
-    return [_to_out(v) for v in q.all()]
+
+    # Skill e cidade: normaliza em Python (mais seguro que SQL pra acentos)
+    results = q.all()
+
+    if skill:
+        skill_norm = _normalize(skill)
+        results = [v for v in results if skill_norm in _normalize(v.skills or "")]
+
+    if cidade:
+        cidade_norm = _normalize(cidade)
+        results = [v for v in results if _normalize(v.cidade) == cidade_norm]
+
+    return [_to_out(v) for v in results]
 
 
 @router.post(
