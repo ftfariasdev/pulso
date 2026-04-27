@@ -130,7 +130,12 @@ pulso/
 │   ├── tests/
 │   ├── requirements.txt
 │   └── render.yaml             # Deploy config
-├── prompts/                    # Prompts dos 4 agentes
+├── IBM Orchestrate/            # Agentes exportados do watsonx Orchestrate
+│   ├── agente_matchmaker.zip   # Orquestrador central
+│   ├── agente_voluntario.zip   # Especialista em cadastro de voluntarios
+│   ├── agente_instituicao.zip  # Especialista em demandas e instituicoes
+│   └── agente_comunicador.zip  # Especialista em convocacoes
+├── prompts/                    # Prompts dos 4 agentes (referencia legivel)
 │   ├── agente_matchmaker.md
 │   ├── agente_voluntario.md
 │   ├── agente_instituicao.md
@@ -170,6 +175,32 @@ pytest -v
 2. Render detecta `render.yaml` e faz deploy automatico
 3. URL publica: `https://pulso-api-jkof.onrender.com`
 4. Healthcheck: `GET /healthz`
+
+### Importar os Agentes no watsonx Orchestrate
+
+Os 4 agentes estao exportados em `IBM Orchestrate/` e podem ser importados em qualquer instancia do watsonx Orchestrate via ADK:
+
+**Pre-requisitos:**
+```bash
+pip install ibm-watsonx-orchestrate
+orchestrate env add --name pulso --url "<SUA_INSTANCE_URL>" --activate
+# Informe sua API key quando solicitado
+```
+
+**Importar os agentes:**
+```bash
+orchestrate agents import -f "IBM Orchestrate/agente_voluntario.zip"
+orchestrate agents import -f "IBM Orchestrate/agente_instituicao.zip"
+orchestrate agents import -f "IBM Orchestrate/agente_comunicador.zip"
+orchestrate agents import -f "IBM Orchestrate/agente_matchmaker.zip"
+```
+
+> Importe nessa ordem: colaboradores antes do orquestrador.
+
+**Verificar:**
+```bash
+orchestrate agents list
+```
 
 ### Integracao com watsonx Orchestrate
 
