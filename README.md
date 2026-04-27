@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo-pulso.png" alt="Pulso — Conectando quem ajuda a quem precisa" width="400">
+<img src="assets/logo-pulso-R.png" alt="Pulso — Conectando quem ajuda a quem precisa" width="400">
 
 <br>
 
